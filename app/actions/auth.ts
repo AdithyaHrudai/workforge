@@ -170,8 +170,18 @@ export async function logoutAction(): Promise<void> {
  */
 function safeNext(value: FormDataEntryValue | null): string {
   const next = typeof value === "string" ? value : "";
-  if (!next.startsWith("/") || next.startsWith("//")) return "/dashboard";
-  return next;
+  if (!next.startsWith("/")) return "/dashboard";
+  // Browsers read "/\evil.com" (and tab/newline variants) as "//evil.com", so a
+  // prefix check alone is an open redirect. Resolve it and insist the origin
+  // did not move.
+  try {
+    const base = "http://same.invalid";
+    const url = new URL(next, base);
+    if (url.origin !== base) return "/dashboard";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/dashboard";
+  }
 }
 
 // ---------------------------------------------------------------------------

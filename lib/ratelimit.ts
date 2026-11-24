@@ -72,18 +72,23 @@ export const RATE_LIMITS = {
 } as const satisfies Record<string, RateLimitRule>;
 
 /**
- * Best-effort client IP. On Vercel `x-forwarded-for` is set by the edge and the
- * left-most entry is the real client. Falls back to a constant so a missing
+ * Best-effort client IP, read from the *right-most* `x-forwarded-for` entry.
+ *
+ * Proxies append, so the left-most entries are whatever the client chose to
+ * send. Taking the first one let an attacker put a fresh fake IP on every
+ * request and get a fresh per-IP login bucket each time. The last entry is the
+ * one our own proxy wrote (Vercel overwrites the header with a single value, so
+ * there it is the same either way). Falls back to a constant so a missing
  * header degrades to a shared bucket rather than to no limit at all.
  */
 export function clientIp(): string {
   const h = headers();
   const forwarded = h.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const last = forwarded.split(",").pop()?.trim();
+    if (last) return last.slice(0, 64);
   }
-  return h.get("x-real-ip")?.trim() || "unknown";
+  return h.get("x-real-ip")?.trim().slice(0, 64) || "unknown";
 }
 
 /**

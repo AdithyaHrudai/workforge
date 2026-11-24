@@ -155,7 +155,10 @@ export default async function ContractorProfilePage({
     <div className="space-y-6">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        // firmName and about are user-typed. JSON.stringify leaves "</script>"
+        // intact, which would close this tag and inject markup, so "<" is
+        // escaped — still valid JSON, no longer HTML.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
       <PageHeader
