@@ -11,7 +11,7 @@ import { text } from "@/lib/forms";
 import { notify, audit } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
 import { isHeadcountCategory } from "@/lib/constants";
-import { isFullyAwarded, totalHeadcount } from "@/lib/requirements";
+import { isFullyAwarded } from "@/lib/requirements";
 import { RATE_LIMITS, rateLimit, retryMessage } from "@/lib/ratelimit";
 
 /** Signals a lost race on requirement state; unwinds without a 500. */
@@ -310,19 +310,4 @@ export async function acceptProposal(formData: FormData): Promise<void> {
   revalidatePath(`/company/requirements/${requirement.id}`);
   revalidatePath("/engagements");
   redirect(`/engagements/${engagementId}`);
-}
-
-/** Headcount still unawarded on a staffing requirement, for the company view. */
-export async function remainingHeadcount(requirementId: string): Promise<number> {
-  const requirement = await prisma.requirement.findUnique({
-    where: { id: requirementId },
-    select: { category: true, roles: { select: { headcount: true } } },
-  });
-  if (!requirement || !isHeadcountCategory(requirement.category)) return 0;
-
-  const awarded = await prisma.proposal.aggregate({
-    where: { requirementId, status: "ACCEPTED" },
-    _sum: { headcountOffered: true },
-  });
-  return Math.max(0, totalHeadcount(requirement.roles) - (awarded._sum.headcountOffered ?? 0));
 }

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import type { AdminUser } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { clientIp } from "@/lib/ratelimit";
 
 /**
  * Administrator authentication.
@@ -98,11 +99,10 @@ export function tokensMatch(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
+/** Same source as the rate limiter, so audit rows record the IP that was throttled. */
 function requestIp(): string | undefined {
-  const h = headers();
-  const forwarded = h.get("x-forwarded-for");
-  const first = forwarded?.split(",")[0]?.trim();
-  return first || h.get("x-real-ip")?.trim() || undefined;
+  const ip = clientIp();
+  return ip === "unknown" ? undefined : ip;
 }
 
 function requestUserAgent(): string | undefined {
